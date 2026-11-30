@@ -3,6 +3,11 @@
 ## 📌 Application Overview
 HEF (Healthy Eco Foody) adalah platform website yang membantu pengguna menerapkan gaya hidup Sustainable Food & Diet dengan menganalisis kandungan nutrisi dari produk makanan serta resep harian. Dengan mengintegrasikan Open Food Facts API dan Spoonacular API, platform ini menyediakan fitur pemindaian barcode untuk mengecek Eco/Nutri-Score, perbandingan produk secara berdampingan, analisis keberlanjutan resep, serta manajemen inventaris bahan makanan rumah tangga lengkap dengan pengingat tanggal kadaluarsa untuk mencegah food waste. 
 
+Website HEF juga menjadi backend/API untuk aplikasi mobile HEF. API dibuat dengan Django REST Framework (DRF) dan melayani autentikasi berbasis token serta pertukaran data profil pengguna. API dan halaman website berbagi backend dan model pengguna yang sama; penambahan API tidak mengharuskan alur HTMX website diubah.
+
+## 📱 API untuk Aplikasi Mobile HEF
+- Website ini menggunakan Django REST Framework sebagai endpoint API untuk mobile app kami
+
 ## 📌 Important Links
 ### - [Link Figma](https://www.figma.com/design/5cLDNeCMSgbMMEc6GVnsEz/HEF-Website?node-id=403-244&t=96ZWLJc0fwdndt1T-1)
 ### - [Link PWS](https://muhammad-raihananta-websitehef.pws.cs.ui.ac.id/#welcome)
@@ -88,6 +93,8 @@ Open http://localhost:8000 in your browser.
 
 ## 📦 Tech Stack & Core Dependencies
 - Django: Core web framework handling routing, logic, and page generation.
+- Django REST Framework: Provides the REST API used by the HEF mobile app.
+- DRF token authentication: Authenticates mobile API requests with tokens.
 - Gunicorn: WSGI HTTP server for production environment handling.
 - WhiteNoise: Static file (CSS/JS) management for production.
 - psycopg2-binary: Database driver for PostgreSQL integration.
