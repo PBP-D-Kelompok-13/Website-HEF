@@ -11,7 +11,6 @@ from .comparison_views import (
 )
 from django.urls import path
 from .views import *
-from .api_views import *
 
 app_name = "main"
 
@@ -83,8 +82,4 @@ urlpatterns = [
     path("products/<str:barcode>/bookmark/", toggle_bookmark, name="toggle_bookmark"),
     path("api/products/", products_json, name="products_json"),
     path("api/products/<str:barcode>/", product_json, name="product_json"),
-
-    # === DRF API ENDPOINTS ===
-    path("api/user/", user_details, name="user_details"),
-
 ]
