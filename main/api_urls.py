@@ -1,6 +1,7 @@
 from django.urls import path
 from .api_views import (
     api_deactivate_account,
+    api_change_password,
     api_logout,
     api_reactivate_account,
     api_register,
@@ -17,6 +18,7 @@ urlpatterns = [
     path("auth/logout/", api_logout, name="api_logout"),
 
     path("user/", user_details, name="user_details"),
+    path("user/password/", api_change_password, name="api_change_password"),
     path("user/deactivate/", api_deactivate_account, name="api_deactivate_account"),
 ]
 

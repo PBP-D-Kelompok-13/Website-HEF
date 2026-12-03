@@ -10,6 +10,7 @@ from main.serializers import (
     AccountReactivationSerializer,
     CustomUserRegistrationSerializer,
     CustomUserSerializer,
+    PasswordChangeSerializer,
 )
 
 
@@ -33,7 +34,7 @@ def api_logout(request):
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-@api_view(["GET", "DELETE"])
+@api_view(["GET", "PATCH", "DELETE"])
 @authentication_classes([TokenAuthentication])
 @permission_classes([IsAuthenticated])
 def user_details(request):
@@ -41,8 +42,34 @@ def user_details(request):
         request.user.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+    if request.method == "PATCH":
+        serializer = CustomUserSerializer(
+            request.user,
+            data=request.data,
+            partial=True,
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
     serializer = CustomUserSerializer(request.user)
     return Response(serializer.data)
+
+
+@api_view(["POST"])
+@authentication_classes([TokenAuthentication])
+@permission_classes([IsAuthenticated])
+def api_change_password(request):
+    serializer = PasswordChangeSerializer(
+        data=request.data,
+        context={"request": request},
+    )
+    serializer.is_valid(raise_exception=True)
+
+    user = request.user
+    user.set_password(serializer.validated_data["new_password"])
+    user.save(update_fields=["password"])
+    return Response({"detail": "Password successfully changed."})
 
 
 @api_view(["POST"])
