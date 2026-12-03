@@ -1,4 +1,5 @@
-from django.utils.html import strip_tags
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from main.models import CustomUser
@@ -9,3 +10,42 @@ class CustomUserSerializer(serializers.ModelSerializer):
         fields = [
             "id", "username", "email", "date_of_birth"
         ]
+
+
+class CustomUserRegistrationSerializer(serializers.ModelSerializer):
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+    password2 = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    class Meta:
+        model = CustomUser
+        fields = [
+            "username", "email", "date_of_birth", "password", "password2"
+        ]
+
+    def validate_email(self, value):
+        if CustomUser.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("A user with this email already exists.")
+        return value
+
+    def validate(self, attrs):
+        if attrs["password"] != attrs["password2"]:
+            raise serializers.ValidationError({
+                "password2": "The passwords do not match."
+            })
+
+        candidate = CustomUser(
+            username=attrs["username"],
+            email=attrs["email"],
+            date_of_birth=attrs["date_of_birth"],
+        )
+        try:
+            validate_password(attrs["password"], user=candidate)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError({"password": error.messages}) from error
+
+        return attrs
+
+    def create(self, validated_data):
+        validated_data.pop("password2")
+        return CustomUser.objects.create_user(**validated_data)
