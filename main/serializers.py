@@ -1,8 +1,15 @@
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils import timezone
 from rest_framework import serializers
 
 from main.models import CustomUser
+
+
+def _validate_date_of_birth(value):
+    if value > timezone.localdate():
+        raise serializers.ValidationError("Date of birth cannot be in the future.")
+    return value
 
 class CustomUserSerializer(serializers.ModelSerializer):
     email = serializers.EmailField()
@@ -21,6 +28,9 @@ class CustomUserSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("A user with this email already exists.")
         return value
 
+    def validate_date_of_birth(self, value):
+        return _validate_date_of_birth(value)
+
 
 class CustomUserRegistrationSerializer(serializers.ModelSerializer):
     email = serializers.EmailField()
@@ -37,6 +47,9 @@ class CustomUserRegistrationSerializer(serializers.ModelSerializer):
         if CustomUser.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError("A user with this email already exists.")
         return value
+
+    def validate_date_of_birth(self, value):
+        return _validate_date_of_birth(value)
 
     def validate(self, attrs):
         if attrs["password"] != attrs["password2"]:
