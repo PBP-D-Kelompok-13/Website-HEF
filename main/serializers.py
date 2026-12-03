@@ -49,3 +49,18 @@ class CustomUserRegistrationSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         validated_data.pop("password2")
         return CustomUser.objects.create_user(**validated_data)
+
+
+class AccountReactivationSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate(self, attrs):
+        user = CustomUser.objects.filter(email__iexact=attrs["email"]).first()
+        if user is None or user.is_active or not user.check_password(attrs["password"]):
+            raise serializers.ValidationError(
+                "Email or password is incorrect, or this account cannot be reactivated."
+            )
+
+        attrs["user"] = user
+        return attrs

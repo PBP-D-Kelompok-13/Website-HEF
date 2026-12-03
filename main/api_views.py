@@ -7,6 +7,7 @@ from rest_framework.decorators import (
 from rest_framework.response import Response
 
 from main.serializers import (
+    AccountReactivationSerializer,
     CustomUserRegistrationSerializer,
     CustomUserSerializer,
 )
@@ -32,8 +33,37 @@ def api_logout(request):
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-@api_view(["GET"])
+@api_view(["GET", "DELETE"])
+@authentication_classes([TokenAuthentication])
 @permission_classes([IsAuthenticated])
 def user_details(request):
+    if request.method == "DELETE":
+        request.user.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
     serializer = CustomUserSerializer(request.user)
     return Response(serializer.data)
+
+
+@api_view(["POST"])
+@authentication_classes([TokenAuthentication])
+@permission_classes([IsAuthenticated])
+def api_deactivate_account(request):
+    user = request.user
+    user.is_active = False
+    user.save(update_fields=["is_active"])
+    request.auth.delete()
+    return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def api_reactivate_account(request):
+    serializer = AccountReactivationSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    user = serializer.validated_data["user"]
+    user.is_active = True
+    user.save(update_fields=["is_active"])
+    return Response({"detail": "Your account has been reactivated. Please log in."})
