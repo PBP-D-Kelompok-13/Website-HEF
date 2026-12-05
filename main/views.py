@@ -27,13 +27,15 @@ from .forms import (
     ProductForm,
 )
 from .models import Bookmark, Ingredient, Product, SavedRecipe
-from .services import fetch_and_save_product
 from .recipe_forms import RecipeAuthorForm, RecipeIngredientFormSet
+from .recipe_validation import analysis_ingredient_lines, ingredient_text
+from .services import fetch_and_save_product
 from .services.recipe_analyzer import (
     RECIPE_PAGE_SIZE,
     analyze_with_spoonacular,
     get_spoonacular_recipe,
     search_spoonacular_recipes,
+    spoonacular_saved_defaults,
     search_spoonacular_ingredients,
 )
 
@@ -544,25 +546,10 @@ def _ingredient_rows(formset):
     ]
 
 
-def _ingredient_text(items):
-    return "\n".join(
-        (
-            f"{item['name']} — {item['amount_g']} g"
-            if item.get("amount_g")
-            else item["name"]
-        )
-        for item in items
-    )
-
-
 def _analyze_own_recipe(recipe):
-    ingredients = [
-        f"{item['amount_g']} g {item['name']}" if item.get("amount_g") else item["name"]
-        for item in recipe.ingredient_items
-    ]
     return analyze_with_spoonacular(
         title=recipe.title,
-        ingredients=ingredients,
+        ingredients=analysis_ingredient_lines(recipe.ingredient_items),
         instructions=recipe.instructions,
         servings=recipe.servings,
     )
@@ -577,7 +564,7 @@ def recipe_create(request):
         recipe.user = request.user
         recipe.source = SavedRecipe.Source.OWN
         recipe.ingredient_items = _ingredient_rows(ingredient_formset)
-        recipe.ingredients = _ingredient_text(recipe.ingredient_items)
+        recipe.ingredients = ingredient_text(recipe.ingredient_items)
         action = request.POST.get("action", "analyze")
         if action == "draft":
             recipe.is_draft = True
@@ -627,7 +614,7 @@ def recipe_update(request, pk):
     if request.method == "POST" and form.is_valid() and ingredient_formset.is_valid():
         updated = form.save(commit=False)
         updated.ingredient_items = _ingredient_rows(ingredient_formset)
-        updated.ingredients = _ingredient_text(updated.ingredient_items)
+        updated.ingredients = ingredient_text(updated.ingredient_items)
         if request.POST.get("action", "analyze") == "draft":
             updated.is_draft = True
             updated.save()
@@ -691,33 +678,11 @@ def recipe_save_spoonacular(request, spoonacular_id):
     except (ImproperlyConfigured, requests.RequestException, ValueError):
         _spoonacular_error(request)
         return redirect("main:recipe_discover")
-    items = [
-        {
-            "name": item.get("name", ""),
-            "amount": item.get("amount", ""),
-            "unit": item.get("unit", ""),
-            "original": item.get("original", ""),
-        }
-        for item in data.get("extendedIngredients", [])
-    ]
     saved, created = SavedRecipe.objects.get_or_create(
         user=request.user,
         source=SavedRecipe.Source.SPOONACULAR,
         spoonacular_id=spoonacular_id,
-        defaults={
-            "title": data.get("title", "Saved recipe")[:120],
-            "description": strip_tags(data.get("summary", ""))[:4000],
-            "ingredients": "\n".join(item.get("original", "") for item in items),
-            "ingredient_items": items,
-            "instructions": data.get("instructions", "") or "",
-            "servings": data.get("servings") or 1,
-            "ready_in_minutes": data.get("readyInMinutes"),
-            "health_score": data.get("healthScore"),
-            "diets": data.get("diets", []),
-            "nutrition": data.get("nutrition", {}),
-            "image_url": data.get("image", ""),
-            "source_url": data.get("sourceUrl", ""),
-        },
+        defaults=spoonacular_saved_defaults(data),
     )
     messages.success(
         request, "Recipe saved." if created else "Recipe is already in My recipes."
