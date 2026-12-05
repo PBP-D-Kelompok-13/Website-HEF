@@ -4,6 +4,7 @@ from django.forms import BaseFormSet, formset_factory
 from django.urls import reverse
 
 from .models import SavedRecipe
+from .recipe_validation import validate_recipe_photo
 
 
 class RecipePhotoInput(forms.ClearableFileInput):
@@ -84,12 +85,5 @@ class RecipeAuthorForm(forms.ModelForm):
         # instance's FieldFile. Validate only newly submitted uploads.
         if not isinstance(photo, UploadedFile) or not photo.size:
             return photo
-        if photo.size > 10 * 1024 * 1024:
-            raise forms.ValidationError("The photo must be 10 MB or smaller.")
-        if photo.content_type not in {"image/jpeg", "image/png"}:
-            raise forms.ValidationError("Upload a JPG or PNG image.")
-        signature = photo.read(8)
-        photo.seek(0)
-        if not (signature.startswith(b"\xff\xd8\xff") or signature.startswith(b"\x89PNG\r\n\x1a\n")):
-            raise forms.ValidationError("The uploaded file is not a valid JPG or PNG image.")
+        validate_recipe_photo(photo)
         return photo

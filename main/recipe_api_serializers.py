@@ -1,9 +1,12 @@
+from decimal import Decimal
 from html import unescape
 
+from django.urls import reverse
 from django.utils.html import strip_tags
 from rest_framework import serializers
 
 from .models import SavedRecipe
+from .recipe_validation import validate_recipe_photo
 
 
 def recipe_nutrition(data):
@@ -65,7 +68,8 @@ class SavedRecipeSerializer(serializers.ModelSerializer):
         if recipe.image_url:
             return recipe.image_url
         if recipe.photo:
-            return self.context["request"].build_absolute_uri(recipe.photo.url)
+            url = reverse("api:recipe_photo", kwargs={"pk": recipe.pk})
+            return self.context["request"].build_absolute_uri(url)
         return None
 
     def get_nutrition(self, recipe):
@@ -95,3 +99,35 @@ class SavedRecipeDetailSerializer(SavedRecipeSerializer):
         if recipe.source == SavedRecipe.Source.OWN:
             return [line.strip() for line in recipe.instructions.splitlines() if line.strip()]
         return recipe_steps(recipe.instructions, (recipe.nutrition or {}).get("analyzedInstructions"))
+
+
+class AuthorIngredientSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=120)
+    amount_g = serializers.DecimalField(
+        min_value=Decimal("0.01"), max_value=Decimal("10000"), max_digits=8, decimal_places=2
+    )
+
+
+class AuthorRecipeSerializer(serializers.Serializer):
+    title = serializers.CharField(max_length=120)
+    description = serializers.CharField(max_length=4000, required=False, allow_blank=True)
+    instructions = serializers.CharField(max_length=10000, required=False, allow_blank=True)
+    servings = serializers.IntegerField(min_value=1, max_value=50)
+    ingredient_items = serializers.JSONField()
+    photo = serializers.FileField(required=False, validators=[validate_recipe_photo])
+    remove_photo = serializers.BooleanField(required=False)
+    action = serializers.ChoiceField(choices=("draft", "analyze"), required=False)
+
+    def validate_ingredient_items(self, value):
+        # Use a fresh root so a PATCH still requires complete rows when this field is supplied.
+        ingredients = AuthorIngredientSerializer(data=value, many=True, min_length=1, max_length=30)
+        ingredients.is_valid(raise_exception=True)
+        return [
+            {"name": item["name"], "amount_g": format(item["amount_g"], "f")}
+            for item in ingredients.validated_data
+        ]
+
+    def validate(self, attrs):
+        if attrs.get("remove_photo") and "photo" in attrs:
+            raise serializers.ValidationError({"photo": "Upload or remove the photo in one request."})
+        return attrs

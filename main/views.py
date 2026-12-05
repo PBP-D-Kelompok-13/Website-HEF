@@ -27,8 +27,9 @@ from .forms import (
     ProductForm,
 )
 from .models import Bookmark, Ingredient, Product, SavedRecipe
-from .services import fetch_and_save_product
 from .recipe_forms import RecipeAuthorForm, RecipeIngredientFormSet
+from .recipe_validation import analysis_ingredient_lines, ingredient_text
+from .services import fetch_and_save_product
 from .services.recipe_analyzer import (
     RECIPE_PAGE_SIZE,
     analyze_with_spoonacular,
@@ -544,25 +545,10 @@ def _ingredient_rows(formset):
     ]
 
 
-def _ingredient_text(items):
-    return "\n".join(
-        (
-            f"{item['name']} — {item['amount_g']} g"
-            if item.get("amount_g")
-            else item["name"]
-        )
-        for item in items
-    )
-
-
 def _analyze_own_recipe(recipe):
-    ingredients = [
-        f"{item['amount_g']} g {item['name']}" if item.get("amount_g") else item["name"]
-        for item in recipe.ingredient_items
-    ]
     return analyze_with_spoonacular(
         title=recipe.title,
-        ingredients=ingredients,
+        ingredients=analysis_ingredient_lines(recipe.ingredient_items),
         instructions=recipe.instructions,
         servings=recipe.servings,
     )
@@ -577,7 +563,7 @@ def recipe_create(request):
         recipe.user = request.user
         recipe.source = SavedRecipe.Source.OWN
         recipe.ingredient_items = _ingredient_rows(ingredient_formset)
-        recipe.ingredients = _ingredient_text(recipe.ingredient_items)
+        recipe.ingredients = ingredient_text(recipe.ingredient_items)
         action = request.POST.get("action", "analyze")
         if action == "draft":
             recipe.is_draft = True
@@ -627,7 +613,7 @@ def recipe_update(request, pk):
     if request.method == "POST" and form.is_valid() and ingredient_formset.is_valid():
         updated = form.save(commit=False)
         updated.ingredient_items = _ingredient_rows(ingredient_formset)
-        updated.ingredients = _ingredient_text(updated.ingredient_items)
+        updated.ingredients = ingredient_text(updated.ingredient_items)
         if request.POST.get("action", "analyze") == "draft":
             updated.is_draft = True
             updated.save()
