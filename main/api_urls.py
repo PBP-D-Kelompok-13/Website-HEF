@@ -1,4 +1,6 @@
 from django.urls import path
+from rest_framework.authtoken import views as authtoken_views
+
 from .api_views import (
     api_deactivate_account,
     api_change_password,
@@ -7,8 +9,13 @@ from .api_views import (
     api_register,
     user_details,
 )
-from rest_framework.authtoken import views as authtoken_views
 from .recipe_api_views import SavedRecipeDetail, SavedRecipeList, SavedRecipePhoto
+from .recipe_discovery_api import (
+    BookmarkRecipe,
+    DiscoverRecipes,
+    RecipeIngredientSuggestions,
+    SpoonacularRecipeDetail,
+)
 
 app_name = "api"
 urlpatterns = [
@@ -21,6 +28,23 @@ urlpatterns = [
     path("user/", user_details, name="user_details"),
     path("user/password/", api_change_password, name="api_change_password"),
     path("user/deactivate/", api_deactivate_account, name="api_deactivate_account"),
+
+    path("recipes/discover/", DiscoverRecipes.as_view(), name="recipe_discover"),
+    path(
+        "recipes/ingredient-suggestions/",
+        RecipeIngredientSuggestions.as_view(),
+        name="recipe_ingredient_suggestions",
+    ),
+    path(
+        "recipes/spoonacular/<int:spoonacular_id>/",
+        SpoonacularRecipeDetail.as_view(),
+        name="recipe_spoonacular_detail",
+    ),
+    path(
+        "recipes/spoonacular/<int:spoonacular_id>/save/",
+        BookmarkRecipe.as_view(),
+        name="recipe_spoonacular_save",
+    ),
     path("recipes/", SavedRecipeList.as_view(), name="recipe_list"),
     path("recipes/<int:pk>/photo/", SavedRecipePhoto.as_view(), name="recipe_photo"),
     path("recipes/<int:pk>/", SavedRecipeDetail.as_view(), name="recipe_detail"),

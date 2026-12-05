@@ -51,9 +51,13 @@ class RecipeAnalysisThrottle(UserRateThrottle):
     rate = "20/min"
 
 
-def call_spoonacular(operation, **kwargs):
+def call_spoonacular(operation, *, resource=False, **kwargs):
     try:
         return operation(**kwargs)
+    except requests.HTTPError as exc:
+        if resource and exc.response is not None and exc.response.status_code == 404:
+            raise NotFound("Spoonacular recipe not found.") from exc
+        raise RecipeProviderUnavailable() from exc
     except (ImproperlyConfigured, requests.RequestException, ValueError) as exc:
         raise RecipeProviderUnavailable() from exc
 

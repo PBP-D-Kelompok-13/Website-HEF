@@ -35,6 +35,7 @@ from .services.recipe_analyzer import (
     analyze_with_spoonacular,
     get_spoonacular_recipe,
     search_spoonacular_recipes,
+    spoonacular_saved_defaults,
     search_spoonacular_ingredients,
 )
 
@@ -677,33 +678,11 @@ def recipe_save_spoonacular(request, spoonacular_id):
     except (ImproperlyConfigured, requests.RequestException, ValueError):
         _spoonacular_error(request)
         return redirect("main:recipe_discover")
-    items = [
-        {
-            "name": item.get("name", ""),
-            "amount": item.get("amount", ""),
-            "unit": item.get("unit", ""),
-            "original": item.get("original", ""),
-        }
-        for item in data.get("extendedIngredients", [])
-    ]
     saved, created = SavedRecipe.objects.get_or_create(
         user=request.user,
         source=SavedRecipe.Source.SPOONACULAR,
         spoonacular_id=spoonacular_id,
-        defaults={
-            "title": data.get("title", "Saved recipe")[:120],
-            "description": strip_tags(data.get("summary", ""))[:4000],
-            "ingredients": "\n".join(item.get("original", "") for item in items),
-            "ingredient_items": items,
-            "instructions": data.get("instructions", "") or "",
-            "servings": data.get("servings") or 1,
-            "ready_in_minutes": data.get("readyInMinutes"),
-            "health_score": data.get("healthScore"),
-            "diets": data.get("diets", []),
-            "nutrition": data.get("nutrition", {}),
-            "image_url": data.get("image", ""),
-            "source_url": data.get("sourceUrl", ""),
-        },
+        defaults=spoonacular_saved_defaults(data),
     )
     messages.success(
         request, "Recipe saved." if created else "Recipe is already in My recipes."

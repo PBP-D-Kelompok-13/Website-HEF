@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 from html import unescape
 
@@ -10,13 +11,16 @@ from .recipe_validation import validate_recipe_photo
 
 
 def recipe_nutrition(data):
-    data = data or {}
-    nutrition = data.get("nutrition") or data
-    breakdown = nutrition.get("caloricBreakdown") or {}
+    data = data if isinstance(data, dict) else {}
+    nested = data.get("nutrition")
+    nutrition = nested if isinstance(nested, dict) else data
+    nutrients = nutrition.get("nutrients")
+    breakdown = nutrition.get("caloricBreakdown")
+    breakdown = breakdown if isinstance(breakdown, dict) else {}
     return {
         "nutrients": [
             {"name": item["name"], "amount": item.get("amount"), "unit": item.get("unit")}
-            for item in nutrition.get("nutrients") or []
+            for item in (nutrients if isinstance(nutrients, list) else [])
             if isinstance(item, dict) and item.get("name")
         ],
         "caloric_breakdown": {
@@ -37,9 +41,10 @@ def recipe_steps(instructions, analyzed=None):
         for group in analyzed or []
         for item in group.get("steps", [])
     ]
-    return [step for step in steps if step] or [
-        text for line in instructions.splitlines() if (text := plain_text(line))
-    ]
+    if any(steps):
+        return [step for step in steps if step]
+    lines = re.sub(r"</(?:li|p|div)>|<br\s*/?>", "\n", instructions, flags=re.IGNORECASE)
+    return [text for line in lines.splitlines() if (text := plain_text(line))]
 
 
 class SavedRecipeQuerySerializer(serializers.Serializer):

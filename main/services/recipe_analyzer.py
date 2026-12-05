@@ -2,10 +2,12 @@ import os
 
 import requests
 from django.core.exceptions import ImproperlyConfigured
+from django.utils.html import strip_tags
 
 API_BASE_URL = "https://api.spoonacular.com"
 SPOONACULAR_ANALYZE_URL = f"{API_BASE_URL}/recipes/analyze"
 RECIPE_PAGE_SIZE = 6
+RECIPE_MAX_OFFSET = 900
 
 
 def _api_key():
@@ -35,7 +37,7 @@ def analyze_with_spoonacular(*, title, ingredients, instructions="", servings=1)
     return response.json()
 
 
-def search_spoonacular_recipes(*, query="", diet="", max_ready_time=None, offset=0):
+def search_spoonacular_recipes(*, query="", diet="", max_ready_time=None, offset=0, sort="popularity"):
     params = {
         "apiKey": _api_key(),
         "query": query,
@@ -43,8 +45,10 @@ def search_spoonacular_recipes(*, query="", diet="", max_ready_time=None, offset
         "offset": offset,
         "addRecipeInformation": "true",
         "addRecipeNutrition": "true",
-        "sort": "popularity",
+        "sort": sort,
     }
+    if sort == "time":
+        params["sortDirection"] = "asc"
     if diet:
         params["diet"] = diet
     if max_ready_time:
@@ -72,3 +76,37 @@ def get_spoonacular_recipe(recipe_id):
     )
     response.raise_for_status()
     return response.json()
+
+
+def spoonacular_ingredient_items(data):
+    return [
+        {
+            "name": item.get("name") or "",
+            "amount": item.get("amount"),
+            "unit": item.get("unit") or "",
+            "original": item.get("original") or "",
+        }
+        for item in data.get("extendedIngredients") or []
+        if isinstance(item, dict)
+    ]
+
+
+def spoonacular_saved_defaults(data):
+    items = spoonacular_ingredient_items(data)
+    nutrition = dict(data.get("nutrition") or {})
+    if data.get("analyzedInstructions"):
+        nutrition["analyzedInstructions"] = data["analyzedInstructions"]
+    return {
+        "title": (data.get("title") or "Saved recipe")[:120],
+        "description": strip_tags(data.get("summary") or "")[:4000],
+        "ingredients": "\n".join(item["original"] for item in items),
+        "ingredient_items": items,
+        "instructions": data.get("instructions") or "",
+        "servings": data.get("servings") or 1,
+        "ready_in_minutes": data.get("readyInMinutes"),
+        "health_score": data.get("healthScore"),
+        "diets": data.get("diets") or [],
+        "nutrition": nutrition,
+        "image_url": data.get("image") or "",
+        "source_url": data.get("sourceUrl") or "",
+    }
