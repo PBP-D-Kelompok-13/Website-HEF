@@ -8,6 +8,7 @@ from .api_views import (
     user_details,
 )
 from rest_framework.authtoken import views as authtoken_views
+from .recipe_api_views import SavedRecipeDetail, SavedRecipeList
 
 app_name = "api"
 urlpatterns = [
@@ -20,5 +21,6 @@ urlpatterns = [
     path("user/", user_details, name="user_details"),
     path("user/password/", api_change_password, name="api_change_password"),
     path("user/deactivate/", api_deactivate_account, name="api_deactivate_account"),
+    path("recipes/", SavedRecipeList.as_view(), name="recipe_list"),
+    path("recipes/<int:pk>/", SavedRecipeDetail.as_view(), name="recipe_detail"),
 ]
-
