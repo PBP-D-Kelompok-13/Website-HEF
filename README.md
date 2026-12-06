@@ -83,6 +83,7 @@ SPOONACULAR_API_KEY=your_spoonacular_api_key
 ```
 
 The Recipe Analyzer uses Spoonacular's recipe analysis endpoint. Set `SPOONACULAR_API_KEY` in `.env` to enable analysis; saved recipe data is available only after login.
+See the [Recipe Analyzer API contract](docs/recipe-analyzer-api.md) for Flutter integration.
 
 ### 5. Run Migrations & Start Server
 ```bash
