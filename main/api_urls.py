@@ -1,6 +1,7 @@
 from django.urls import path
 from rest_framework.authtoken import views as authtoken_views
 from .ingredient_api_views import IngredientDetail, IngredientList
+from .product_api_views import ProductDetailAPIView, ProductListAPIView
 
 from .api_views import (
     api_deactivate_account,
@@ -51,4 +52,6 @@ urlpatterns = [
     path("recipes/<int:pk>/", SavedRecipeDetail.as_view(), name="recipe_detail"),
     path("ingredients/", IngredientList.as_view(), name="ingredient_list"),
     path("ingredients/<int:pk>/", IngredientDetail.as_view(), name="ingredient_detail"),
+    path("products/", ProductListAPIView.as_view(), name="product_list"),
+    path("products/<str:barcode>/", ProductDetailAPIView.as_view(), name="product_detail"),
 ]
