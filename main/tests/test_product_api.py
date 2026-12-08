@@ -222,3 +222,89 @@ class ProductBookmarkToggleAPITests(APITestCase):
         self.assertFalse(r2.data["saved"])
         self.assertEqual(r2.data["message"], "Removed Oat Milk Zed from saved.")
         self.assertEqual(Bookmark.objects.count(), 0)
+
+
+
+class ProductCrudAPITests(APITestCase):
+    def setUp(self):
+        self.owner = make_user("crudowner")
+        self.stranger = make_user("crudstranger")
+        self.staff = make_user("crudstaff", is_staff=True)
+        self.owner_auth = {
+            "HTTP_AUTHORIZATION": f"Token {Token.objects.create(user=self.owner).key}"
+        }
+        self.stranger_auth = {
+            "HTTP_AUTHORIZATION": f"Token {Token.objects.create(user=self.stranger).key}"
+        }
+        self.staff_auth = {
+            "HTTP_AUTHORIZATION": f"Token {Token.objects.create(user=self.staff).key}"
+        }
+
+    def test_create_requires_auth_and_validates_barcode(self):
+        payload = {
+            "barcode": "2000000099999",
+            "name": "Home Granola",
+            "category": "Breakfast",
+            "eco_grade": "b",
+        }
+        r_guest = self.client.post("/api/v1/products/", payload, format="json")
+        self.assertEqual(r_guest.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        r_bad = self.client.post(
+            "/api/v1/products/",
+            {**payload, "barcode": "12ab"},
+            format="json",
+            **self.owner_auth,
+        )
+        self.assertEqual(r_bad.status_code, status.HTTP_400_BAD_REQUEST)
+
+        r_ok = self.client.post(
+            "/api/v1/products/", payload, format="json", **self.owner_auth
+        )
+        self.assertEqual(r_ok.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(r_ok.data["name"], "Home Granola")
+        self.assertTrue(r_ok.data["can_manage"])
+
+        r_dup = self.client.post(
+            "/api/v1/products/", payload, format="json", **self.owner_auth
+        )
+        self.assertEqual(r_dup.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_stranger_cannot_patch_or_delete_product(self):
+        product = make_product(
+            barcode="2000000088888", name="Original", created_by=self.owner
+        )
+        url = f"/api/v1/products/{product.barcode}/"
+
+        r_patch = self.client.patch(
+            url, {"name": "Hacked"}, format="json", **self.stranger_auth
+        )
+        self.assertEqual(r_patch.status_code, status.HTTP_403_FORBIDDEN)
+
+        r_del = self.client.delete(url, **self.stranger_auth)
+        self.assertEqual(r_del.status_code, status.HTTP_403_FORBIDDEN)
+        product.refresh_from_db()
+        self.assertEqual(product.name, "Original")
+
+    def test_owner_updates_with_immutable_barcode_and_staff_can_delete(self):
+        product = make_product(
+            barcode="2000000077777", name="Old Name", created_by=self.owner
+        )
+        url = f"/api/v1/products/{product.barcode}/"
+
+        r_patch = self.client.patch(
+            url,
+            {"name": "Updated Name", "barcode": "9999999999999"},
+            format="json",
+            **self.owner_auth,
+        )
+        self.assertEqual(r_patch.status_code, status.HTTP_200_OK)
+        product.refresh_from_db()
+        self.assertEqual(product.name, "Updated Name")
+        self.assertEqual(product.barcode, "2000000077777")
+
+        r_del = self.client.delete(url, **self.staff_auth)
+        self.assertEqual(r_del.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(
+            product.__class__.objects.filter(pk=product.pk).exists()
+        )
