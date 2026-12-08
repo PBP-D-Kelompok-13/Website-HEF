@@ -1,0 +1,132 @@
+from rest_framework import status
+from rest_framework.authtoken.models import Token
+from rest_framework.test import APITestCase
+
+from main.models import Bookmark
+from main.tests.factories import make_product, make_user
+
+
+class ProductListAPITests(APITestCase):
+    def setUp(self):
+        self.user = make_user("discoverapi")
+        self.token = Token.objects.create(user=self.user)
+        self.auth = {"HTTP_AUTHORIZATION": f"Token {self.token.key}"}
+        self.p_b = make_product(
+            barcode="3000000000002",
+            name="Berry Snack",
+            brand="EcoBite",
+            category="Snacks",
+            eco_grade="b",
+            nutri_grade="c",
+        )
+        self.p_a = make_product(
+            barcode="3000000000001",
+            name="Almond Drink",
+            brand="GreenFields",
+            category="Beverages",
+            eco_grade="a",
+            nutri_grade="a",
+        )
+        self.p_unknown = make_product(
+            barcode="3000000000003",
+            name="Mystery Item",
+            category="Other",
+            eco_grade="",
+            nutri_grade="",
+        )
+        Bookmark.objects.create(user=self.user, product=self.p_b)
+
+    def test_list_returns_paginated_products_sorted_by_eco_grade(self):
+        r = self.client.get("/api/v1/products/")
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        self.assertEqual(r.data["count"], 3)
+        codes = [item["barcode"] for item in r.data["results"]]
+        self.assertEqual(codes, ["3000000000001", "3000000000002", "3000000000003"])
+
+    def test_list_filters_by_query_category_grades_and_saved(self):
+        r = self.client.get("/api/v1/products/", {"q": "GreenFields"})
+        self.assertEqual([i["barcode"] for i in r.data["results"]], ["3000000000001"])
+
+        r = self.client.get("/api/v1/products/", {"category": "Snacks", "eco": "b"})
+        self.assertEqual([i["barcode"] for i in r.data["results"]], ["3000000000002"])
+
+        r_guest = self.client.get("/api/v1/products/", {"saved": "1"})
+        self.assertEqual(r_guest.data["count"], 3)
+        self.assertTrue(all(not i["is_saved"] for i in r_guest.data["results"]))
+
+        r_auth = self.client.get("/api/v1/products/", {"saved": "1"}, **self.auth)
+        self.assertEqual([i["barcode"] for i in r_auth.data["results"]], ["3000000000002"])
+        self.assertTrue(r_auth.data["results"][0]["is_saved"])
+
+    def test_list_paginates_beyond_six_items(self):
+        for idx in range(5):
+            make_product(barcode=f"300000000010{idx}", name=f"Extra {idx}")
+        r1 = self.client.get("/api/v1/products/")
+        self.assertEqual(r1.data["count"], 8)
+        self.assertEqual(len(r1.data["results"]), 6)
+        self.assertIsNotNone(r1.data["next"])
+
+        r2 = self.client.get("/api/v1/products/", {"page": 2})
+        self.assertEqual(len(r2.data["results"]), 2)
+        self.assertIsNone(r2.data["next"])
+
+
+class ProductDetailAPITests(APITestCase):
+    def setUp(self):
+        self.owner = make_user("ownerapi")
+        self.other = make_user("otherapi")
+        self.owner_token = Token.objects.create(user=self.owner)
+        self.other_token = Token.objects.create(user=self.other)
+        self.product = make_product(
+            barcode="3017620422003",
+            name="Oat Milk Organic",
+            brand="GreenFields",
+            category="Beverages",
+            labels="Organic, Vegan",
+            eco_grade="a",
+            nutri_grade="b",
+            nova_group=2,
+            sugars_100g=4.2,
+            sugars_level="low",
+            calories_100g=46.0,
+            co2_kg=0.9,
+            co2_agriculture=0.6,
+            co2_processing=0.3,
+            origin="Sweden",
+            packaging="Carton",
+            ingredients="Water, oats 10%",
+            allergens="Oats",
+            created_by=self.owner,
+        )
+
+    def test_unknown_barcode_returns_404(self):
+        r = self.client.get("/api/v1/products/99999999/")
+        self.assertEqual(r.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_guest_receives_scores_without_gated_breakdown(self):
+        r = self.client.get(f"/api/v1/products/{self.product.barcode}/")
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        self.assertEqual(r.data["name"], "Oat Milk Organic")
+        self.assertEqual(r.data["eco_grade"], "a")
+        self.assertEqual(r.data["nutri_grade"], "b")
+        self.assertIsNone(r.data["sugars_100g"])
+        self.assertEqual(r.data["ingredients"], "")
+        self.assertEqual(r.data["co2_parts"], [])
+        self.assertFalse(r.data["can_manage"])
+
+    def test_authenticated_user_receives_full_breakdown_and_manage_flag(self):
+        r_other = self.client.get(
+            f"/api/v1/products/{self.product.barcode}/",
+            HTTP_AUTHORIZATION=f"Token {self.other_token.key}",
+        )
+        self.assertEqual(r_other.status_code, status.HTTP_200_OK)
+        self.assertEqual(r_other.data["sugars_100g"], 4.2)
+        self.assertEqual(r_other.data["ingredients"], "Water, oats 10%")
+        self.assertEqual(len(r_other.data["co2_parts"]), 2)
+        self.assertFalse(r_other.data["can_manage"])
+
+        r_owner = self.client.get(
+            f"/api/v1/products/{self.product.barcode}/",
+            HTTP_AUTHORIZATION=f"Token {self.owner_token.key}",
+        )
+        self.assertTrue(r_owner.data["can_manage"])
