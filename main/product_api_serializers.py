@@ -83,6 +83,21 @@ class ProductAPISerializer(serializers.ModelSerializer):
             "can_manage",
         ]
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance is not None:
+            self.fields["barcode"].read_only = True
+
+    def validate_barcode(self, value):
+        code = (value or "").strip()
+        if not code.isdigit() or not (8 <= len(code) <= 14):
+            raise serializers.ValidationError("Barcode must be 8-14 digits.")
+        return code
+
+    def update(self, instance, validated_data):
+        validated_data.pop("barcode", None)
+        return super().update(instance, validated_data)
+
     def _request_user(self):
         request = self.context.get("request")
         return getattr(request, "user", None)

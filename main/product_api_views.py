@@ -1,12 +1,18 @@
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.pagination import PageNumberPagination
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import (
+    SAFE_METHODS,
+    AllowAny,
+    BasePermission,
+    IsAuthenticated,
+    IsAuthenticatedOrReadOnly,
+)
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Bookmark, Product
-from .product_api_serializers import ProductAPISerializer
+from .product_api_serializers import ProductAPISerializer, can_manage_product
 from .services.open_food_facts import fetch_and_save_product
 
 
@@ -16,10 +22,22 @@ class ProductPagination(PageNumberPagination):
     max_page_size = 50
 
 
-class ProductListAPIView(generics.ListAPIView):
+class IsProductOwnerOrStaff(BasePermission):
+    def has_permission(self, request, view):
+        if request.method in SAFE_METHODS:
+            return True
+        return bool(request.user and request.user.is_authenticated)
+
+    def has_object_permission(self, request, view, obj):
+        if request.method in SAFE_METHODS:
+            return True
+        return can_manage_product(request.user, obj)
+
+
+class ProductListAPIView(generics.ListCreateAPIView):
     serializer_class = ProductAPISerializer
     pagination_class = ProductPagination
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticatedOrReadOnly]
 
     def get_queryset(self):
         params = self.request.query_params
@@ -46,10 +64,13 @@ class ProductListAPIView(generics.ListAPIView):
             .with_saved_flag(self.request.user)
         )
 
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
 
-class ProductDetailAPIView(generics.RetrieveAPIView):
+
+class ProductDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = ProductAPISerializer
-    permission_classes = [AllowAny]
+    permission_classes = [IsProductOwnerOrStaff]
     lookup_field = "barcode"
 
     def get_queryset(self):
