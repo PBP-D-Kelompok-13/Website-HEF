@@ -23,7 +23,6 @@ from .recipe_discovery_api import (
     RecipeIngredientSuggestions,
     SpoonacularRecipeDetail,
 )
-from .product_search_history_api import ProductSearchHistoryAPIView
 
 app_name = "api"
 urlpatterns = [
@@ -34,11 +33,6 @@ urlpatterns = [
     path("auth/logout/", api_logout, name="api_logout"),
 
     path("user/", user_details, name="user_details"),
-    path(
-        "user/product-search-history/",
-        ProductSearchHistoryAPIView.as_view(),
-        name="product_search_history",
-    ),
     path("user/password/", api_change_password, name="api_change_password"),
     path("user/deactivate/", api_deactivate_account, name="api_deactivate_account"),
 
