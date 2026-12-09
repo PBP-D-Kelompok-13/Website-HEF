@@ -1,5 +1,6 @@
 from django.urls import path
 from rest_framework.authtoken import views as authtoken_views
+from .comparison_api import compare_products
 from .ingredient_api_views import IngredientDetail, IngredientList
 from .product_api_views import (
     ProductBookmarkToggleAPIView,
@@ -57,6 +58,7 @@ urlpatterns = [
     path("recipes/<int:pk>/", SavedRecipeDetail.as_view(), name="recipe_detail"),
     path("ingredients/", IngredientList.as_view(), name="ingredient_list"),
     path("ingredients/<int:pk>/", IngredientDetail.as_view(), name="ingredient_detail"),
+    path("comparisons/", compare_products, name="compare_products"),
     path("products/", ProductListAPIView.as_view(), name="product_list"),
     path(
         "products/lookup/<str:barcode>/",
