@@ -286,6 +286,22 @@ class Bookmark(models.Model):
                 fields=["user", "product"], name="unique_user_product_bookmark"
             )
         ]
+
+
+class ProductSearchHistory(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="product_search_history",
+    )
+    query = models.CharField(max_length=200)
+    searched_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-searched_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.user.username}: {self.query}"
         
 class SavedComparison(models.Model):
     user = models.ForeignKey(
